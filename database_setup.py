@@ -6,12 +6,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class DatabaseSetup:
-    def __init__(self):
-        self.host = os.getenv('DB_HOST', 'localhost')
-        self.port = os.getenv('DB_PORT', '5432')
-        self.db_name = os.getenv('DB_NAME', 'cocktails_db')
-        self.user = os.getenv('DB_USER', 'postgres')
-        self.password = os.getenv('DB_PASSWORD', 'your_password')
+    def __init__(self, host=None, port=None, user=None, password=None, db_name=None):
+        self.host = host if host is not None else os.getenv('DB_HOST', 'localhost')
+        self.port = port if port is not None else os.getenv('DB_PORT', '5432')
+        self.db_name = db_name if db_name is not None else os.getenv('DB_NAME', 'cocktails_db')
+        self.user = user if user is not None else os.getenv('DB_USER', 'postgres')
+        self.password = password if password is not None else os.getenv('DB_PASSWORD', 'your_password')
     
     def create_database(self):
         """Create the database if it doesn't exist"""

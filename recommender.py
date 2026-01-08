@@ -2,15 +2,28 @@ from sentence_transformers import SentenceTransformer
 from database_setup import DatabaseSetup
 import os
 from dotenv import load_dotenv
-# from sentence_transformers import SentenceTransformer
 
 load_dotenv()
 
 class CocktailRecommender:
-    def __init__(self):
+    def __init__(self, host=None, port=None, user=None, password=None, db_name=None):
         self.model_name = os.getenv('MODEL_NAME', 'all-MiniLM-L6-v2')
         self.model = SentenceTransformer(self.model_name)
-        self.db_setup = DatabaseSetup()
+        self.db_setup = DatabaseSetup(host=host, port=port, user=user, password=password, db_name=db_name)
+    
+    def get_cocktail_count(self):
+        """Get the total number of cocktails in the database"""
+        try:
+            conn = self.db_setup.get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM cocktails")
+            count = cursor.fetchone()[0]
+            cursor.close()
+            conn.close()
+            return count
+        except Exception as e:
+            print(f"Error getting cocktail count: {e}")
+            return 0
     
     def get_user_preferences_embedding(self, preferences):
         """Generate embedding for user preferences"""

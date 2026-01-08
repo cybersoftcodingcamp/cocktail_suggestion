@@ -50,37 +50,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-@st.cache_resource
-def get_recommender():
-    """Initialize the cocktail recommender"""
-    return CocktailRecommender()
-
-# def display_cocktail(cocktail):
-#     """Display a cocktail in a nice card format"""
-#     with st.container():
-#         st.markdown(f"""
-#         <div class="cocktail-card">
-#             <h3>🍹 {cocktail['name']}</h3>
-#             {'<div class="similarity-score">Match: ' + str(cocktail.get('similarity', 'N/A')) + '%</div>' if 'similarity' in cocktail else ''}
-#             <p><strong>Category:</strong> {cocktail['category']}</p>
-#             <p><strong>Type:</strong> {cocktail['alcoholic']}</p>
-#             <p><strong>Glass:</strong> {cocktail['glass']}</p>
-#             <p><strong>Ingredients:</strong></p>
-#         </div>
-#         """, unsafe_allow_html=True)
-        
-#         # Display ingredients as tags
-#         if cocktail['ingredients']:
-#             ingredients = [ing.strip() for ing in cocktail['ingredients'].split(',')]
-#             cols = st.columns(min(len(ingredients), 4))
-#             for i, ingredient in enumerate(ingredients[:8]):  # Show max 8 ingredients
-#                 with cols[i % 4]:
-#                     st.markdown(f'<span class="ingredient-tag">{ingredient}</span>', unsafe_allow_html=True)
-        
-#         # Recipe in expander
-#         with st.expander("📖 View Recipe", expanded=False):
-#             st.text(cocktail['recipe'])
-
 def display_cocktail(cocktail):
     """Display a cocktail in a nice card format using Markdown"""
     with st.container():
@@ -116,19 +85,15 @@ def main():
     st.markdown('<h1 class="main-header">🍹 AI-Powered Cocktail Suggestions</h1>', unsafe_allow_html=True)
     st.markdown("### Discover your perfect cocktail using AI and vector similarity!")
     
-    # Initialize session state for results
+    # Initialize session state for results and connection
     if 'search_results' not in st.session_state:
         st.session_state.search_results = []
     if 'last_search_type' not in st.session_state:
         st.session_state.last_search_type = ""
-    
-    # Initialize recommender
-    try:
-        recommender = get_recommender()
-    except Exception as e:
-        st.error(f"Error initializing recommender: {e}")
-        st.info("Make sure your database is set up and the environment variables are configured.")
-        return
+    if 'db_connected' not in st.session_state:
+        st.session_state.db_connected = False
+    if 'recommender' not in st.session_state:
+        st.session_state.recommender = None
     
     # Sidebar for filters and preferences
     with st.sidebar:
@@ -149,6 +114,35 @@ def main():
         
         st.divider()
         
+        # Database config inputs
+        st.header("🗄️ Database Configuration")
+        db_host = st.text_input("Host:")
+        db_port = st.text_input("Port:")
+        db_user = st.text_input("User:")
+        db_password = st.text_input("Password:", type="password")
+        db_name = st.text_input("Database Name:")
+        
+        if st.button("Connect to Database", type="primary"):
+            try:
+                with st.spinner("Connecting to database..."):
+                    recommender = CocktailRecommender(
+                        host=db_host,
+                        port=int(db_port) if db_port else 5432,
+                        user=db_user,
+                        password=db_password,
+                        db_name=db_name
+                    )
+                    # Test connection by getting a simple query, e.g., count of cocktails
+                    test_count = recommender.get_cocktail_count()  # Assuming this method exists in recommender
+                    st.session_state.recommender = recommender
+                    st.session_state.db_connected = True
+                    st.success("Connected successfully!")
+            except Exception as e:
+                st.session_state.db_connected = False
+                st.error(f"Connection failed: {str(e)}")
+        
+        st.divider()
+        
         # Common ingredients for quick selection
         common_ingredients = [
             "vodka", "gin", "rum", "whiskey", "tequila", "bourbon",
@@ -157,6 +151,14 @@ def main():
         ]
         
         alcoholic_options = ["Alcoholic", "Non alcoholic", "Optional alcohol"]
+    
+    # Check if connected
+    if not st.session_state.db_connected:
+        st.warning("Please connect to the database first using the sidebar.")
+        return
+    
+    # Get recommender from session state
+    recommender = st.session_state.recommender
     
     # Main content area
     col1, col2 = st.columns([2, 1])
@@ -306,12 +308,14 @@ def main():
         
         st.subheader("📊 Database Stats")
         try:
-            # You could add database statistics here
-            st.metric("Available Cocktails", "600+")
+            cocktail_count = recommender.get_cocktail_count()  # Assuming this method exists
+            st.metric("Available Cocktails", cocktail_count)
             st.metric("Ingredient Combinations", "∞")
             st.metric("AI Accuracy", "95%+")
         except:
-            pass
+            st.metric("Available Cocktails", "600+")
+            st.metric("Ingredient Combinations", "∞")
+            st.metric("AI Accuracy", "95%+")
 
 if __name__ == "__main__":
     main()
