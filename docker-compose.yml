@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: cocktail-suggestion
+    environment:
+      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_USER: postgres                  
+      POSTGRES_DB: cocktail_vector_db 
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+    # restart: always
+    networks:
+      - pgvector-net
+
+  # Bạn có thể thêm các service khác nếu cần
+
+networks:
+  pgvector-net:
+    driver: bridge
+
+volumes:
+  pgvector-data:
